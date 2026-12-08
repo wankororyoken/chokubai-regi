@@ -69,7 +69,7 @@ input { -webkit-user-select: text; user-select: text; }
 .register { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); height: 100%; }
 .products-pane { display: flex; flex-direction: column; min-height: 0; padding: 12px; border-right: 2px solid var(--line); }
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.tab { font-size: 18px; padding: 8px 18px; background: var(--surface); }
+.tab { font-size: 20px; min-height: 54px; padding: 8px 22px; background: var(--surface); }
 .tab.on { background: var(--text); color: #fff; border-color: var(--text); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; overflow-y: auto; align-content: start; padding-bottom: 12px; }
 .tile {
@@ -301,7 +301,8 @@ input { -webkit-user-select: text; user-select: text; }
   .register.compact { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
   .register.compact .products-pane { border: none; padding: 8px 8px 0; }
   .tabs { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin-bottom: 8px; padding-bottom: 2px; }
-  .tab { font-size: 16px; padding: 6px 12px; flex-shrink: 0; }
+  /* 押しやすいよう背を高くし、横幅いっぱいに広げる（入りきらない時は横スクロール） */
+  .tab { font-size: 18px; min-height: 50px; padding: 4px 10px; flex: 1 0 auto; white-space: nowrap; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-bottom: 8px; }
   .tile { min-height: 76px; padding: 8px; }
   .tile-name { font-size: 17px; }
