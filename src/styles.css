@@ -137,7 +137,6 @@ input { -webkit-user-select: text; user-select: text; }
 .key { font-size: 28px; font-weight: 700; padding: 12px 0; background: var(--surface); }
 .key-back { font-size: 17px; color: var(--danger); border-color: var(--danger); }
 .key-clear { grid-column: 1 / -1; font-size: 17px; color: var(--danger); border-color: var(--danger); padding: 8px 0; }
-.received-breakdown { margin: -4px 0 6px; font-size: 14px; color: var(--text-2); text-align: right; }
 .exact-hint { font-size: 22px; }
 
 /* ダイアログ */

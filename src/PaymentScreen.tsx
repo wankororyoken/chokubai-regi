@@ -80,11 +80,6 @@ export function PaymentScreen({ total, initialMethod, initialReceived, editing, 
               {entered ? yen(receivedNum) : <span className="placeholder">{compact ? '下で入力 ↓' : '右で入力 →'}</span>}
               <span className="caret" />
             </div>
-            {billsAdded.length > 0 && typed !== '' && (
-              <p className="received-breakdown">
-                {billsAdded.map((b) => yen(b)).join('＋')}＋{yen(Number(typed))}
-              </p>
-            )}
             </div>
             {!entered ? (
               <div className="change-box neutral">
