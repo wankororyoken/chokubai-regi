@@ -68,7 +68,8 @@ input { -webkit-user-select: text; user-select: text; }
 /* レジ画面 */
 .register { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); height: 100%; }
 .products-pane { display: flex; flex-direction: column; min-height: 0; padding: 12px; border-right: 2px solid var(--line); }
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+/* 商品が多くても縮んで切れたり縦に動いたりしないよう固定 */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; flex-shrink: 0; }
 .tab { font-size: 20px; min-height: 54px; padding: 8px 22px; background: var(--surface); }
 .tab.on { background: var(--text); color: #fff; border-color: var(--text); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; overflow-y: auto; align-content: start; padding-bottom: 12px; }
@@ -252,7 +253,7 @@ input { -webkit-user-select: text; user-select: text; }
 .device-name { display: block; font-size: 12px; font-weight: 400; color: var(--text-2); }
 
 /* 販売場所 */
-.location-bar { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px; margin-bottom: 10px; background: var(--surface); text-align: left; flex-wrap: wrap; }
+.location-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 14px; margin-bottom: 10px; background: var(--surface); text-align: left; flex-wrap: wrap; }
 .location-bar.unset { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
 .location-label { font-size: 14px; color: var(--text-2); }
 .location-bar.unset .location-label { color: var(--warn); }
@@ -300,7 +301,7 @@ input { -webkit-user-select: text; user-select: text; }
   /* レジ：商品を画面いっぱいに、明細は下のバーから開く */
   .register.compact { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
   .register.compact .products-pane { border: none; padding: 8px 8px 0; }
-  .tabs { flex-wrap: nowrap; overflow-x: auto; gap: 6px; margin-bottom: 8px; padding-bottom: 2px; }
+  .tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 6px; margin-bottom: 8px; padding-bottom: 2px; }
   /* 押しやすいよう背を高くし、横幅いっぱいに広げる（入りきらない時は横スクロール） */
   .tab { font-size: 18px; min-height: 50px; padding: 4px 10px; flex: 1 0 auto; white-space: nowrap; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-bottom: 8px; }
