@@ -131,11 +131,14 @@ input { -webkit-user-select: text; user-select: text; }
 .change-num { font-size: 36px; font-weight: 700; }
 .paypay-note { background: var(--accent-bg); color: var(--accent-dark); border-radius: 10px; padding: 16px; font-size: 19px; line-height: 1.6; margin-bottom: 10px; }
 .btn-back { margin-top: 10px; }
-.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
+.quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
 .quick-btn { font-size: 19px; font-weight: 700; padding: 12px 0; background: var(--surface); }
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .key { font-size: 28px; font-weight: 700; padding: 12px 0; background: var(--surface); }
 .key-back { font-size: 17px; color: var(--danger); border-color: var(--danger); }
+.key-clear { grid-column: 1 / -1; font-size: 17px; color: var(--danger); border-color: var(--danger); padding: 8px 0; }
+.received-breakdown { margin: -4px 0 6px; font-size: 14px; color: var(--text-2); text-align: right; }
+.exact-hint { font-size: 22px; }
 
 /* ダイアログ */
 .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 16px; }
@@ -338,12 +341,14 @@ input { -webkit-user-select: text; user-select: text; }
   .pay-amounts .change-box > span:first-child { align-self: flex-start; }
   .change-num { font-size: 24px; }
   .paypay-note { font-size: 16px; padding: 12px; }
-  .quick { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-bottom: 2px; }
-  .quick-btn { font-size: 13px; padding: 8px 0; letter-spacing: -0.02em; }
+  .quick { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 2px; }
+  .quick-btn { font-size: 15px; padding: 8px 0; letter-spacing: -0.02em; }
   .quick-hint { display: none; }
   .keypad { gap: 6px; }
   .key { font-size: 24px; padding: 6px 0; }
   .key-back { font-size: 15px; }
+  .key-clear { font-size: 15px; padding: 5px 0; }
+  .exact-hint { font-size: 18px; }
   .pay-actions { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-top: 2px solid var(--line); padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
   .pay-actions .btn-back { grid-row: 1; grid-column: 1; margin: 0; font-size: 15px; padding: 0 12px; }
   .pay-actions .btn-go { grid-row: 1; grid-column: 2; }

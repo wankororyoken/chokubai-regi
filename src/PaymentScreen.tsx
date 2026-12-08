@@ -18,16 +18,34 @@ const bills = [1000, 2000, 5000, 10000];
 
 export function PaymentScreen({ total, initialMethod, initialReceived, editing, onBack, onComplete }: Props) {
   const [method, setMethod] = useState<PayMethod>(initialMethod);
-  const [received, setReceived] = useState(initialReceived ? String(initialReceived) : '');
-  const receivedNum = Number(received || 0);
+  /**
+   * 受け取った金額 ＝ 押したお札の合計 ＋ テンキーで打った数字。
+   * 例：「1,000円」を押してから 5 0 と打つと 1,050円。お札を続けて押すと足し算になる（5,000円＋1,000円）。
+   */
+  const [billsAdded, setBillsAdded] = useState<number[]>([]);
+  const [typed, setTyped] = useState(initialReceived ? String(initialReceived) : '');
+  const billTotal = billsAdded.reduce((a, b) => a + b, 0);
+  const entered = billsAdded.length > 0 || typed !== '';
+  const receivedNum = billTotal + Number(typed || 0);
   const compact = useMediaQuery(COMPACT_QUERY);
   const change = receivedNum - total;
-  const short = method === 'cash' && (received === '' || change < 0);
+  // 何も入れずに完了したときは「ちょうど受け取った」扱い
+  const short = method === 'cash' && entered && change < 0;
 
   let completeLabel = editing ? '修正を保存する' : '会計を完了する';
-  if (method === 'cash' && received === '') completeLabel = '受け取った金額を入れてください';
+  if (method === 'cash' && !entered) completeLabel = `ちょうど（${yen(total)}）で${editing ? '保存する' : '完了する'}`;
   else if (method === 'cash' && change < 0) completeLabel = `あと ${yen(-change)} 足りません`;
   else if (method === 'paypay') completeLabel = editing ? '修正を保存する' : 'PayPayの支払いを確認した';
+
+  const clearAll = () => {
+    setBillsAdded([]);
+    setTyped('');
+  };
+  // 1字消す：打った数字を1字消す。数字がなければ、最後に押したお札を取り消す
+  const backspace = () => {
+    if (typed) setTyped((t) => t.slice(0, -1));
+    else setBillsAdded((list) => list.slice(0, -1));
+  };
 
   return (
     <div className="payment">
@@ -59,14 +77,19 @@ export function PaymentScreen({ total, initialMethod, initialReceived, editing, 
             <div>
             <p className="label">受け取った金額</p>
             <div className="input-box input-active">
-              {received ? yen(receivedNum) : <span className="placeholder">{compact ? '下で入力 ↓' : '右で入力 →'}</span>}
+              {entered ? yen(receivedNum) : <span className="placeholder">{compact ? '下で入力 ↓' : '右で入力 →'}</span>}
               <span className="caret" />
             </div>
+            {billsAdded.length > 0 && typed !== '' && (
+              <p className="received-breakdown">
+                {billsAdded.map((b) => yen(b)).join('＋')}＋{yen(Number(typed))}
+              </p>
+            )}
             </div>
-            {received === '' ? (
+            {!entered ? (
               <div className="change-box neutral">
                 <span>おつり</span>
-                <span className="change-num">—</span>
+                <span className="change-num exact-hint">ちょうど</span>
               </div>
             ) : change >= 0 ? (
               <div className="change-box ok">
@@ -96,19 +119,16 @@ export function PaymentScreen({ total, initialMethod, initialReceived, editing, 
       {method === 'cash' && (
         <section className="pay-right">
           <p className="label">2. 受け取った金額を入れる</p>
-          <p className="muted small quick-hint">お札・ちょうどの時はワンタッチ</p>
+          <p className="muted small quick-hint">ちょうどの時は、何も入れずに下の青いボタンを押します</p>
           <div className="quick">
-            <button type="button" className="btn quick-btn" onClick={() => setReceived(String(total))}>
-              ちょうど
-            </button>
             {bills.map((b) => (
-              <button key={b} type="button" className="btn quick-btn" onClick={() => setReceived(String(b))}>
+              <button key={b} type="button" className="btn quick-btn" onClick={() => setBillsAdded((list) => [...list, b])}>
                 {yen(b)}
               </button>
             ))}
           </div>
-          <p className="muted small">それ以外は数字で入力（1,500円 → 1 5 0 0）</p>
-          <Keypad value={received} onChange={setReceived} />
+          <p className="muted small">お札は押すたびに足されます。小銭は続けて数字で（1,000円 → 5 0 で 1,050円）</p>
+          <Keypad value={typed} onChange={setTyped} onBackspace={backspace} onClear={clearAll} />
         </section>
       )}
 
@@ -118,7 +138,7 @@ export function PaymentScreen({ total, initialMethod, initialReceived, editing, 
           type="button"
           className="btn btn-go btn-big"
           disabled={short}
-          onClick={() => onComplete(method, method === 'cash' ? receivedNum : total)}
+          onClick={() => onComplete(method, method === 'cash' && entered ? receivedNum : total)}
         >
           {completeLabel}
         </button>
