@@ -46,16 +46,20 @@ export function RegisterScreen(props: Props) {
   const [sheetOpen, setSheetOpen] = useState(() => !!props.editingLabel);
   // 商品を追加したとき、下のバーを一瞬光らせて「入った」ことを伝える
   const [flash, setFlash] = useState(false);
-  const prevCount = useRef(count);
+  // 最後に追加（または数を増やした）明細。スマホの下のバーに1行だけ見せる
+  const [lastKey, setLastKey] = useState<string | null>(null);
+  const prevCart = useRef(cart);
   useEffect(() => {
-    if (count > prevCount.current) {
-      setFlash(true);
-      const t = window.setTimeout(() => setFlash(false), 500);
-      prevCount.current = count;
-      return () => window.clearTimeout(t);
-    }
-    prevCount.current = count;
-  }, [count]);
+    const before = new Map(prevCart.current.map((l) => [l.key, l.qty]));
+    prevCart.current = cart;
+    const added = cart.find((l) => l.qty > (before.get(l.key) ?? 0));
+    if (!added) return;
+    setLastKey(added.key);
+    setFlash(true);
+    const t = window.setTimeout(() => setFlash(false), 500);
+    return () => window.clearTimeout(t);
+  }, [cart]);
+  const lastLine = cart.find((l) => l.key === lastKey) ?? cart[cart.length - 1];
 
   const editBanner = props.editingLabel && (
     <div className="edit-banner">
@@ -106,6 +110,22 @@ export function RegisterScreen(props: Props) {
 
       {compact && !sheetOpen && (
         <div className={`cart-bar ${flash ? 'flash' : ''}`}>
+          <button
+            type="button"
+            className="btn cart-bar-last"
+            onClick={() => setSheetOpen(true)}
+            aria-live="polite"
+          >
+            {lastLine ? (
+              <>
+                <span className="cart-bar-last-name">{lastLine.name}</span>
+                <span className="cart-bar-last-qty">×{lastLine.qty}</span>
+                <span className="cart-bar-last-sub">{yen(lastLine.unitPrice * lastLine.qty)}</span>
+              </>
+            ) : (
+              <span className="cart-bar-last-empty">商品を押すと、ここに表示されます</span>
+            )}
+          </button>
           <button type="button" className="btn cart-bar-open" onClick={() => setSheetOpen(true)}>
             <span className="cart-bar-count">{count}点 ▲ 明細</span>
             <span className="cart-bar-total">{yen(total)}</span>

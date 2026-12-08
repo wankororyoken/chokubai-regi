@@ -313,6 +313,13 @@ input { -webkit-user-select: text; user-select: text; }
   .cart-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 2px solid var(--line); }
   .cart-bar-open { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface); transition: background 0.3s; }
   .cart-bar.flash .cart-bar-open { background: var(--ok-bg); border-color: var(--ok); }
+  /* 最後に入れた明細を1行だけ見せる（連続で押したときに入ったか確かめられるように） */
+  .cart-bar-last { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; min-height: 40px; padding: 6px 12px; background: var(--surface); border-style: dashed; text-align: left; transition: background 0.3s; }
+  .cart-bar.flash .cart-bar-last { background: var(--ok-bg); border-color: var(--ok); border-style: solid; }
+  .cart-bar-last-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cart-bar-last-qty { font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .cart-bar-last-sub { font-size: 16px; color: var(--text-2); white-space: nowrap; min-width: 5.5em; text-align: right; }
+  .cart-bar-last-empty { font-size: 15px; color: var(--text-2); }
   .cart-bar-count { font-size: 15px; color: var(--text-2); white-space: nowrap; }
   .cart-bar-total { font-size: 24px; font-weight: 700; white-space: nowrap; }
   .cart-bar-pay { font-size: 19px; padding: 0 18px; }
