@@ -52,3 +52,26 @@ export async function loadLocationChoices(): Promise<string[]> {
   if (current?.name) used.add(current.name);
   return [...fromSheet, ...[...used].filter((x) => !fromSheet.includes(x))];
 }
+
+/**
+ * 「よく売れる」タブ用：商品ごとの売れた数（取消を除く、他の端末の分も含む）。
+ * today は今日、recent は今日を除く直近7日間。
+ */
+export async function loadSalesCounts(): Promise<{ today: Map<string, number>; recent: Map<string, number> }> {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(todayStart);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const weekAgo = new Date(todayStart);
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const sales = await loadSales(weekAgo, tomorrow, true);
+  const today = new Map<string, number>();
+  const recent = new Map<string, number>();
+  const todayIso = todayStart.toISOString();
+  for (const s of sales) {
+    if (s.voided) continue;
+    const m = s.createdAt >= todayIso ? today : recent;
+    for (const it of s.items) if (it.productId) m.set(it.productId, (m.get(it.productId) ?? 0) + it.qty);
+  }
+  return { today, recent };
+}
