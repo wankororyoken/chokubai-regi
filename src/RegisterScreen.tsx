@@ -33,6 +33,11 @@ export function RegisterScreen(props: Props) {
     [products],
   );
   const categories = useMemo(() => [...new Set(visible.map((p) => p.category))], [visible]);
+  // 「全部」はタブと同じカテゴリー順に並べ、同じカテゴリーの中は表示順
+  const byCategory = useMemo(
+    () => categories.flatMap((c) => visible.filter((p) => p.category === c)),
+    [categories, visible],
+  );
   const hasPopular = visible.some((p) => p.popular);
   const tabs = [...(hasPopular ? [POPULAR] : []), ALL, ...categories];
   // 最初は先頭のタブ（商品の読み込み前に決め打ちしないよう空にしておく）
@@ -42,7 +47,7 @@ export function RegisterScreen(props: Props) {
     current === POPULAR
       ? visible.filter((p) => p.popular)
       : current === ALL
-        ? visible
+        ? byCategory
         : visible.filter((p) => p.category === current);
   // 商品ごとに、いま明細に入っている数（ボタンの右に大きく出す）
   const qtyById = useMemo(() => {
