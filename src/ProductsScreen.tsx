@@ -308,7 +308,7 @@ function ProductForm({ initial, categories, saving, online, onCancel, onSave, on
         )}
 
         <div>
-          <span className="label">「よく売れる」タブに出す</span>
+          <span className="label">「よく売れる」タブに出す（ふだんは売上の多い順に自動で決まります。直近7日に売上がないときだけ使います）</span>
           <div className="choice-row">
             <button type="button" className={`btn choice ${p.popular ? 'selected' : ''}`} onClick={() => set({ popular: true })}>
               出す

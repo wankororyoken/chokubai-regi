@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CartLine, Product } from './types';
 import { COMPACT_QUERY, useMediaQuery } from './useMediaQuery';
 import { categoryColor, dayKey, yen } from './util';
+import { loadSalesCounts } from './salesData';
 
 const POPULAR = '__popular__';
 const ALL = '__all__';
+/** 「よく売れる」に出す数 */
+const POPULAR_COUNT = 10;
 
 type Props = {
   products: Product[];
@@ -38,14 +41,32 @@ export function RegisterScreen(props: Props) {
     () => categories.flatMap((c) => visible.filter((p) => p.category === c)),
     [categories, visible],
   );
-  const hasPopular = visible.some((p) => p.popular);
+  // 「よく売れる」：今日の売れた数が多い順に10品（同じ数なら直近7日の数）。
+  // 売上がまだ1件もなければ、商品の管理で「出す」にした商品。
+  // 並びは「全部」と同じ順にして、会計のたびにボタンの位置が動かないようにする
+  const [counts, setCounts] = useState<Awaited<ReturnType<typeof loadSalesCounts>> | null>(null);
+  useEffect(() => {
+    loadSalesCounts().then(setCounts).catch(() => setCounts(null));
+  }, []);
+  const popular = useMemo(() => {
+    const today = (p: Product) => counts?.today.get(p.id) ?? 0;
+    const recent = (p: Product) => counts?.recent.get(p.id) ?? 0;
+    const ranked = visible
+      .filter((p) => today(p) + recent(p) > 0)
+      .sort((a, b) => today(b) - today(a) || recent(b) - recent(a))
+      .slice(0, POPULAR_COUNT);
+    if (ranked.length === 0) return byCategory.filter((p) => p.popular);
+    const ids = new Set(ranked.map((p) => p.id));
+    return byCategory.filter((p) => ids.has(p.id));
+  }, [counts, visible, byCategory]);
+  const hasPopular = popular.length > 0;
   const tabs = [...(hasPopular ? [POPULAR] : []), ALL, ...categories];
   // 最初は先頭のタブ（商品の読み込み前に決め打ちしないよう空にしておく）
   const [tab, setTab] = useState<string>('');
   const current = tabs.includes(tab) ? tab : tabs[0];
   const shown =
     current === POPULAR
-      ? visible.filter((p) => p.popular)
+      ? popular
       : current === ALL
         ? byCategory
         : visible.filter((p) => p.category === current);
