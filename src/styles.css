@@ -150,6 +150,7 @@ input { -webkit-user-select: text; user-select: text; }
 .dialog { background: var(--surface); border-radius: 16px; padding: 20px 22px; width: min(440px, 100%); max-height: 100%; overflow-y: auto; }
 .dialog-small { width: min(420px, 100%); }
 .dialog-title { font-size: 22px; margin: 0 0 6px; }
+.print-fallback { display: grid; gap: 10px; margin: 14px 0 8px; }
 .dialog-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; margin-top: 16px; }
 .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .preset { font-size: 19px; padding: 8px 14px; background: var(--surface); }
