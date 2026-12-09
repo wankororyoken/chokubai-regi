@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMeta } from './db';
 import { RemotePanel, type Scope } from './RemotePanel';
 import { loadSettings } from './sync';
+import { buildReportFile, canShareFile, downloadFile, shareFile, tryPrint } from './printReport';
 import { loadSales, type ListedSale } from './salesData';
 import type { SummaryData } from './types';
 import { dayKey, formatDateTime, formatTime, yen } from './util';
@@ -127,14 +128,42 @@ export function SummaryScreen({ onBack }: Props) {
       ? `${base.getMonth() + 1}月${base.getDate()}日${isCurrent ? '（今日）' : ''}`
       : `${base.getFullYear()}年${base.getMonth() + 1}月${isCurrent ? '（今月）' : ''}`;
 
+  // 印刷できなかったときに出す案内（報告書ファイルを共有・保存できる）
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [printFailed, setPrintFailed] = useState(false);
+  const [fileMsg, setFileMsg] = useState('');
+  const reportFile = () => {
+    const period =
+      mode === 'day'
+        ? dayKey(base)
+        : `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`;
+    const where = currentPlace === ALL ? '' : ` ${currentPlace || '場所なし'}`;
+    // ファイル名に日本語を使うと保存時に名前が消える端末があるので英数字だけにする
+    return buildReportFile(pageRef.current!, `uriage-${period}.html`, `売上報告 ${period}${where}`);
+  };
+  const print = () => {
+    setFileMsg('');
+    tryPrint(() => setPrintFailed(true));
+  };
+  const share = async () => {
+    const file = reportFile();
+    if (await shareFile(file)) setPrintFailed(false);
+  };
+  const save = () => {
+    downloadFile(reportFile());
+    setFileMsg('保存しました。ダウンロードしたファイルを開いて、ブラウザのメニューから印刷してください。');
+  };
+  const shareable = printFailed && pageRef.current ? canShareFile(reportFile()) : false;
+
   return (
-    <div className="page">
+    <>
+    <div className="page" ref={pageRef}>
       <div className="page-head">
         <button type="button" className="btn btn-sub" onClick={onBack}>
           ← レジに戻る
         </button>
         <h1>集計</h1>
-        <button type="button" className="btn btn-sub" onClick={() => window.print()}>
+        <button type="button" className="btn btn-sub" onClick={print}>
           🖨 印刷
         </button>
       </div>
@@ -237,6 +266,36 @@ export function SummaryScreen({ onBack }: Props) {
       <p className="muted small">取消した取引は含みません。「🖨 印刷」では、今表示している期間・販売場所・端末の内容を印刷します。</p>
       <SummaryView data={data} mode={mode} showDevices={scope === 'all'} showLocations={currentPlace === ALL} />
     </div>
+
+    {printFailed && (
+      <div className="overlay" onClick={() => setPrintFailed(false)}>
+        <div className="dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="印刷できませんでした">
+          <h2 className="dialog-title">この画面からは印刷できませんでした</h2>
+          <p className="muted small">
+            ホーム画面に追加したアプリや一部のスマホ・タブレットでは、印刷ボタンが使えないことがあります。
+            報告書をファイルにして、共有や保存をしてから印刷してください。
+          </p>
+          <div className="print-fallback">
+            {shareable && (
+              <button type="button" className="btn btn-go" onClick={share}>
+                📤 報告書を共有（印刷・LINE・メールなど）
+              </button>
+            )}
+            <button type="button" className={`btn ${shareable ? 'btn-sub' : 'btn-go'}`} onClick={save}>
+              ⬇ 報告書をファイルに保存
+            </button>
+            <button type="button" className="btn btn-sub" onClick={() => setPrintFailed(false)}>
+              閉じる
+            </button>
+          </div>
+          {fileMsg && <p className="small">{fileMsg}</p>}
+          <p className="muted small">
+            パソコンやブラウザ（Chrome・Safari）でこのアプリを開くと、印刷ボタンから直接印刷できます。
+          </p>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
 
