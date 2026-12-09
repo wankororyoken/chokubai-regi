@@ -4,6 +4,7 @@ import { COMPACT_QUERY, useMediaQuery } from './useMediaQuery';
 import { categoryColor, dayKey, yen } from './util';
 
 const POPULAR = '__popular__';
+const ALL = '__all__';
 
 type Props = {
   products: Product[];
@@ -33,10 +34,22 @@ export function RegisterScreen(props: Props) {
   );
   const categories = useMemo(() => [...new Set(visible.map((p) => p.category))], [visible]);
   const hasPopular = visible.some((p) => p.popular);
-  const tabs = hasPopular ? [POPULAR, ...categories] : categories;
-  const [tab, setTab] = useState<string>(tabs[0] ?? '');
+  const tabs = [...(hasPopular ? [POPULAR] : []), ALL, ...categories];
+  // 最初は先頭のタブ（商品の読み込み前に決め打ちしないよう空にしておく）
+  const [tab, setTab] = useState<string>('');
   const current = tabs.includes(tab) ? tab : tabs[0];
-  const shown = current === POPULAR ? visible.filter((p) => p.popular) : visible.filter((p) => p.category === current);
+  const shown =
+    current === POPULAR
+      ? visible.filter((p) => p.popular)
+      : current === ALL
+        ? visible
+        : visible.filter((p) => p.category === current);
+  // 商品ごとに、いま明細に入っている数（ボタンの右に大きく出す）
+  const qtyById = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of cart) if (l.productId) m.set(l.productId, (m.get(l.productId) ?? 0) + l.qty);
+    return m;
+  }, [cart]);
 
   const total = cart.reduce((s, l) => s + l.unitPrice * l.qty, 0);
   const count = cart.reduce((s, l) => s + l.qty, 0);
@@ -85,22 +98,27 @@ export function RegisterScreen(props: Props) {
               className={`btn tab ${t === current ? 'on' : ''}`}
               onClick={() => setTab(t)}
             >
-              {t === POPULAR ? 'よく売れる' : t}
+              {t === POPULAR ? 'よく売れる' : t === ALL ? '全部' : t}
             </button>
           ))}
         </div>
         <div className="tiles">
-          {shown.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`tile c-${categoryColor(p.category, categories)}`}
-              onClick={() => props.onTapProduct(p)}
-            >
-              <span className="tile-name">{p.name}</span>
-              <span className="tile-price">{p.variable ? '時価 ✎' : yen(p.price)}</span>
-            </button>
-          ))}
+          {shown.map((p) => {
+            const n = qtyById.get(p.id) ?? 0;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                className={`tile c-${categoryColor(p.category, categories)} ${n > 0 ? 'has-qty' : ''} ${n >= 10 ? 'qty-2' : ''}`}
+                onClick={() => props.onTapProduct(p)}
+                aria-label={n > 0 ? `${p.name}（${n}個 入力済み）` : undefined}
+              >
+                <span className="tile-name">{p.name}</span>
+                <span className="tile-price">{p.variable ? '時価 ✎' : yen(p.price)}</span>
+                {n > 0 && <span className="tile-qty" aria-hidden="true">{n}</span>}
+              </button>
+            );
+          })}
           <button type="button" className="tile tile-other" onClick={props.onTapOther}>
             <span className="tile-name">その他</span>
             <span className="tile-price">金額を入力</span>
