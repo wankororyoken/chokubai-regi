@@ -157,6 +157,7 @@ input { -webkit-user-select: text; user-select: text; }
 .done-title { font-size: 30px; font-weight: 700; color: var(--ok); margin: 4px 0 14px; }
 .done-sub { font-size: 24px; margin: 0 0 14px; }
 
+.name-input { width: 100%; box-sizing: border-box; font-size: 20px; padding: 8px 12px; border: 2px solid var(--btn-border); border-radius: 6px; margin-bottom: 4px; }
 .label { font-size: 15px; color: var(--text-2); margin: 6px 0 4px; }
 .muted { color: var(--text-2); }
 .small { font-size: 14px; margin: 2px 0 6px; }

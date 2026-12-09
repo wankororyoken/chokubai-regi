@@ -310,13 +310,14 @@ export default function App() {
       dialog = (
         <PriceDialog
           title="その他の商品"
-          hint="リストにない商品の金額を入れます"
+          hint="リストにない商品の名前と金額を入れます"
           initial={null}
           presets={[]}
           confirmLabel="追加する"
+          nameInitial="その他"
           onCancel={() => setPriceTarget(null)}
-          onConfirm={(price) => {
-            addLine({ id: null, name: 'その他', category: 'その他', variable: true }, price);
+          onConfirm={(price, name) => {
+            addLine({ id: null, name, category: 'その他', variable: true }, price);
             setPriceTarget(null);
           }}
         />
