@@ -4,6 +4,7 @@ import { HistoryScreen } from './HistoryScreen';
 import { LocationDialog } from './LocationDialog';
 import { PaymentScreen } from './PaymentScreen';
 import { PriceDialog } from './PriceDialog';
+import { countPending, getPendingProducts } from './productStore';
 import { ProductsScreen } from './ProductsScreen';
 import { RegisterScreen } from './RegisterScreen';
 import { sampleProducts } from './sampleProducts';
@@ -52,6 +53,7 @@ export default function App() {
   const [online, setOnline] = useState(navigator.onLine);
   const [syncing, setSyncing] = useState(false);
   const [unsent, setUnsent] = useState(0);
+  const [pendingProducts, setPendingProducts] = useState(0);
   const [lastMasterAt, setLastMasterAt] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const lastPrices = useRef<Record<string, number>>({});
@@ -64,6 +66,7 @@ export default function App() {
 
   const refreshStatus = useCallback(async () => {
     setUnsent(await db.sales.where('synced').equals(0).count());
+    setPendingProducts(countPending(await getPendingProducts()));
     setLastMasterAt(await getMeta<string | null>('lastMasterAt', null));
     setLastSyncAt(await getMeta<string | null>('lastSyncAt', null));
     lastPrices.current = await getMeta<Record<string, number>>('lastPrices', {});
@@ -87,7 +90,8 @@ export default function App() {
       setSyncing(true);
       const r = await syncNow({ pull });
       setSyncing(false);
-      if (r.ok) await reloadProducts();
+      // 失敗でも商品マスタは受け取れていることがある（商品の変更だけ送れなかったときなど）
+      await reloadProducts();
       await refreshStatus();
       // 自動同期の失敗は通知しない（会計完了の表示を消さないため）。未送信件数は上部に出ている
       if (manual) showToast({ message: r.message, error: !r.ok });
@@ -335,6 +339,7 @@ export default function App() {
           <span className={unsent > 0 ? 'st-warn' : 'st-ok'}>
             {unsent > 0 ? `売上 未送信 ${unsent}件` : lastSyncAt ? '売上 送信済み' : '売上 未送信なし'}
           </span>
+          {pendingProducts > 0 && <span className="st-warn">商品の変更 未送信 {pendingProducts}件</span>}
         </span>
         {screen === 'register' && !editing && (
           <span className="header-actions">
@@ -403,10 +408,13 @@ export default function App() {
           <ProductsScreen
             products={products}
             online={online}
+            pendingCount={pendingProducts}
             onBack={() => setScreen('settings')}
             onSaved={async () => {
               await reloadProducts();
               await refreshStatus();
+              // つながっていれば裏でスプレッドシートに送る（オフラインなら次につながったときに送る）
+              if (navigator.onLine) runSync(false, false);
             }}
             onMessage={(message, error) => showToast({ message, error })}
           />
