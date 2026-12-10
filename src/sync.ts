@@ -1,4 +1,5 @@
 import { db, getMeta, setMeta } from './db';
+import { applyPending, clearSentProducts, countPending, getPendingProducts, type PendingProducts } from './productStore';
 import { getMyLocations } from './salesData';
 import type { Product, RemoteSale, Sale, Settings } from './types';
 
@@ -28,7 +29,7 @@ function pullRange() {
 }
 
 /**
- * GAS の Web アプリと同期する。未送信の売上を送り、商品マスタと販売場所を受け取る。
+ * GAS の Web アプリと同期する。未送信の商品の変更と売上を送り、商品マスタと販売場所を受け取る。
  * pull が true なら、直近の全端末の取引も受け取る（会計直後の自動同期では通信を軽くするため受け取らない）。
  */
 export async function syncNow(opts: { pull?: boolean } = {}): Promise<SyncResult> {
@@ -41,6 +42,9 @@ export async function syncNow(opts: { pull?: boolean } = {}): Promise<SyncResult
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
+    // 「商品の管理」でオフライン中に変えた商品を先に送る（送れなくても売上の同期は続ける）
+    const productPush = await pushPendingProducts(settings, controller.signal);
+
     const unsent: Sale[] = await db.sales.where('synced').equals(0).toArray();
     // Content-Type を指定しない（text/plain になる）ことで、GAS が苦手な事前確認(CORS preflight)を避ける
     const res = await fetch(settings.gasUrl, {
@@ -63,6 +67,8 @@ export async function syncNow(opts: { pull?: boolean } = {}): Promise<SyncResult
     const products = sanitizeProducts(data.products);
 
     await db.transaction('rw', db.sales, db.products, db.meta, db.remoteSales, async () => {
+      // 同期中に商品を変えた場合や、商品の送信に失敗した場合は、その変更をタブレット側で残す
+      const pending = await getPendingProducts();
       // 送信中に修正・取消された売上は、送った時点の内容と変わっているので未送信のまま残す
       for (const s of unsent) {
         if (!savedIds.includes(s.id)) continue;
@@ -71,7 +77,7 @@ export async function syncNow(opts: { pull?: boolean } = {}): Promise<SyncResult
       }
       if (products.length > 0) {
         await db.products.clear();
-        await db.products.bulkPut(products);
+        await db.products.bulkPut(applyPending(products, pending));
         await setMeta('lastMasterAt', new Date().toISOString());
       }
       if (Array.isArray(data.locations)) {
@@ -88,9 +94,16 @@ export async function syncNow(opts: { pull?: boolean } = {}): Promise<SyncResult
 
     const sent = savedIds.length;
     const old = opts.pull && !data.pulled ? '。GASのスクリプトが古いため、他の端末の売上は受け取れませんでした' : '';
+    const productNote = productPush.sent > 0 ? `・商品の変更 ${productPush.sent}件送信` : '';
+    if (productPush.error) {
+      return {
+        ok: false,
+        message: `売上は同期しましたが、商品の変更は送れませんでした（${productPush.error}）。タブレットには保存されています`,
+      };
+    }
     return {
       ok: true,
-      message: `同期しました（売上 ${sent}件送信・商品 ${products.length}件）${old}`,
+      message: `同期しました（売上 ${sent}件送信${productNote}・商品 ${products.length}件）${old}`,
     };
   } catch (e) {
     if ((e as Error).name === 'AbortError') return { ok: false, message: '時間切れになりました。電波の良い場所でもう一度お試しください' };
@@ -131,42 +144,38 @@ function sanitizeProducts(raw: unknown): Product[] {
 }
 
 /**
- * 「商品の管理」画面から商品を保存・削除する。
- * スプレッドシートに書き込んだあと、最新の商品マスタを受け取ってこの端末にも反映する。
- * 他の端末には、それぞれが次に同期したときに反映される。
+ * 「商品の管理」で保存して、まだ送っていない商品の変更をスプレッドシートに書き込む。
+ * 商品IDが同じ行だけが書き換わるので、スプレッドシートで直接編集した他の商品はそのまま。
+ * 成功したら送った分を送信待ちから外す（商品マスタはこのあとの同期で受け取る）。
  */
-export async function saveProductsRemote(upserts: Product[], deletes: string[] = []): Promise<SyncResult> {
-  const settings = await loadSettings();
-  if (!settings.gasUrl) return { ok: false, message: '設定画面で同期先URLを登録してください' };
-  if (!navigator.onLine) return { ok: false, message: 'インターネットにつながっているときに保存できます' };
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+async function pushPendingProducts(
+  settings: Settings,
+  signal: AbortSignal,
+): Promise<{ sent: number; error?: string }> {
+  const pending: PendingProducts = await getPendingProducts();
+  const count = countPending(pending);
+  if (count === 0) return { sent: 0 };
   try {
     const res = await fetch(settings.gasUrl, {
       method: 'POST',
-      body: JSON.stringify({ token: settings.token, action: 'saveProducts', upserts, deletes }),
-      signal: controller.signal,
+      body: JSON.stringify({
+        token: settings.token,
+        action: 'saveProducts',
+        upserts: Object.values(pending.upserts),
+        deletes: pending.deletes,
+      }),
+      signal,
     });
-    if (!res.ok) return { ok: false, message: `通信エラー (${res.status})` };
+    if (!res.ok) return { sent: 0, error: `通信エラー ${res.status}` };
     const data = await res.json();
-    if (!data.ok) return { ok: false, message: data.error ?? '保存できませんでした' };
+    if (!data.ok) return { sent: 0, error: data.error ?? '保存できませんでした' };
     // 古い GAS は商品の保存を知らずに普通の同期として返事をするので、ここで見分ける
-    if (!data.applied) {
-      return { ok: false, message: 'GASのスクリプトが古いため保存できません。最新のスクリプトに更新してください' };
-    }
-    const products = sanitizeProducts(data.products);
-    await db.transaction('rw', db.products, db.meta, async () => {
-      await db.products.clear();
-      await db.products.bulkPut(products);
-      await setMeta('lastMasterAt', new Date().toISOString());
-    });
-    return { ok: true, message: '保存しました（他の端末には次の同期で反映されます）' };
+    if (!data.applied) return { sent: 0, error: 'GASのスクリプトが古いため。最新のスクリプトに更新してください' };
+    await clearSentProducts(pending);
+    return { sent: count };
   } catch (e) {
-    if ((e as Error).name === 'AbortError') return { ok: false, message: '時間切れになりました。電波の良い場所でもう一度お試しください' };
-    return { ok: false, message: '保存できませんでした。電波と設定を確認してください' };
-  } finally {
-    clearTimeout(timer);
+    if ((e as Error).name === 'AbortError') throw e;
+    return { sent: 0, error: '通信できませんでした' };
   }
 }
 

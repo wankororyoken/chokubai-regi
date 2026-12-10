@@ -1,20 +1,22 @@
 import { useMemo, useState } from 'react';
-import { saveProductsRemote } from './sync';
+import { saveProductsLocal } from './productStore';
 import type { Product } from './types';
 import { yen } from './util';
 
 type Props = {
   products: Product[];
   online: boolean;
+  /** まだスプレッドシートに送っていない商品の変更の件数 */
+  pendingCount: number;
   onBack: () => void;
-  /** 保存に成功したあと、画面の商品一覧を読み直す */
+  /** 保存したあと、画面の商品一覧を読み直す（つながっていれば裏で送る） */
   onSaved: () => Promise<void>;
   onMessage: (message: string, error?: boolean) => void;
 };
 
 const DEFAULT_CATEGORIES = ['野菜', '卵', '果物', '加工品', 'その他'];
 
-export function ProductsScreen({ products, online, onBack, onSaved, onMessage }: Props) {
+export function ProductsScreen({ products, online, pendingCount, onBack, onSaved, onMessage }: Props) {
   const [editing, setEditing] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -29,11 +31,22 @@ export function ProductsScreen({ products, online, onBack, onSaved, onMessage }:
 
   const save = async (upserts: Product[], deletes: string[] = []) => {
     setSaving(true);
-    const r = await saveProductsRemote(upserts, deletes);
+    try {
+      // 電波がなくても、まずタブレットに保存する（スプレッドシートには次の同期で送る）
+      await saveProductsLocal(upserts, deletes);
+    } catch {
+      setSaving(false);
+      onMessage('保存できませんでした。もう一度お試しください', true);
+      return false;
+    }
     setSaving(false);
-    onMessage(r.message, !r.ok);
-    if (r.ok) await onSaved();
-    return r.ok;
+    onMessage(
+      online
+        ? '保存しました（スプレッドシートと他の端末には同期で反映されます）'
+        : '保存しました（オフラインのため、スプレッドシートには次に同期したときに送ります）',
+    );
+    await onSaved();
+    return true;
   };
 
   /** 同じ区分の中で1つ上（-1）か下（+1）と入れ替える */
@@ -67,7 +80,6 @@ export function ProductsScreen({ products, online, onBack, onSaved, onMessage }:
         initial={editing}
         categories={categories}
         saving={saving}
-        online={online}
         onCancel={() => setEditing(null)}
         onSave={async (p) => {
           if (await save([p])) setEditing(null);
@@ -91,11 +103,13 @@ export function ProductsScreen({ products, online, onBack, onSaved, onMessage }:
         </button>
       </div>
 
-      {!online && (
-        <p className="notice-warn">オフラインです。商品の変更はインターネットにつながっているときに保存できます。</p>
+      {pendingCount > 0 && (
+        <p className="notice-warn">
+          スプレッドシートに未送信の変更が {pendingCount}件 あります。{online ? '同期すると送られます。' : 'インターネットにつながったときに自動で送ります。'}
+        </p>
       )}
       <p className="muted small">
-        ここで保存した内容はスプレッドシートの「商品マスタ」に書き込まれ、他の端末には次の同期で反映されます。
+        電波がなくても保存でき、レジにはすぐ反映されます。スプレッドシートの「商品マスタ」には同期のときに書き込まれ、他の端末にはその後の同期で反映されます。
       </p>
 
       {groups.map((g) => (
@@ -148,13 +162,12 @@ type FormProps = {
   initial: Product;
   categories: string[];
   saving: boolean;
-  online: boolean;
   onCancel: () => void;
   onSave: (p: Product) => void;
   onDelete: () => void;
 };
 
-function ProductForm({ initial, categories, saving, online, onCancel, onSave, onDelete }: FormProps) {
+function ProductForm({ initial, categories, saving, onCancel, onSave, onDelete }: FormProps) {
   const [p, setP] = useState<Product>(initial);
   const [priceText, setPriceText] = useState(initial.price ? String(initial.price) : '');
   const [newCategory, setNewCategory] = useState('');
@@ -332,7 +345,6 @@ function ProductForm({ initial, categories, saving, online, onCancel, onSave, on
         </div>
 
         {error && <p className="error">{error}</p>}
-        {!online && <p className="notice-warn">オフラインのため保存できません。インターネットにつながる場所で保存してください。</p>}
 
         <div className="form-actions">
           <button type="button" className="btn btn-sub" onClick={onCancel}>
