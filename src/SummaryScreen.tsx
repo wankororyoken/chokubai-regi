@@ -282,7 +282,7 @@ export function SummaryScreen({ onBack }: Props) {
   };
   const savePdf = () => {
     downloadFile(pdfFile());
-    setFileMsg('PDFを保存しました。ダウンロードしたファイルを開いて、印刷や送信をしてください。');
+    setFileMsg('PDFを作りました。開いたPDF（またはダウンロードしたファイル）の共有ボタンから、LINEで送ったり印刷したりできます。');
   };
   const saveHtml = () => {
     const where = currentPlace === ALL ? '' : ` ${placeLabel}`;
@@ -411,9 +411,11 @@ export function SummaryScreen({ onBack }: Props) {
           <p className="muted small">
             ホーム画面に追加したアプリや一部のスマホ・タブレットでは、印刷ボタンが使えないことがあります。
             LINEで送るときは「画像で共有」、メールや印刷には「PDFで共有」を使ってください。
+            iPhoneでPDFのままLINEに送るときは、「PDFを保存」を押して、開いたPDFの共有ボタンからLINEを選びます。
           </p>
           <div className="print-fallback">
-            {/* 実機の iPhone で、画像は LINE に送れたが PDF は送れなかったので、LINE には画像を案内する */}
+            {/* 実機の iPhone では、PDF をここから共有するとメニューに LINE が出ない（画像なら出る）。
+                「PDFを保存」で開いた PDF の共有メニューには LINE が出るので、PDF のまま送るときはそちらを案内する */}
             {canShareImage && (
               <button type="button" className="btn btn-go" onClick={() => share(imageFiles())}>
                 🖼 画像で共有（LINEはこちら）
@@ -425,7 +427,7 @@ export function SummaryScreen({ onBack }: Props) {
               </button>
             )}
             <button type="button" className={`btn ${canShareImage || canSharePdf ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
-              ⬇ PDFを保存
+              ⬇ PDFを保存{canSharePdf && '（LINEにPDFで送る）'}
             </button>
             <button type="button" className="btn btn-sub" onClick={saveHtml}>
               ⬇ HTMLファイルを保存
