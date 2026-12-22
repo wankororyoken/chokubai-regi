@@ -90,18 +90,20 @@ body { padding: 12px; }
   return new File([html], fileName, { type: 'text/html' });
 }
 
-/** ファイルを共有できる端末か */
-export function canShareFile(file: File): boolean {
-  return typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+/** その種類のファイルを共有できる端末か（中身は判定に関係しないので空のファイルで調べる） */
+export function canShareType(name: string, type: string): boolean {
+  return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File(['x'], name, { type })] });
 }
 
-/** 共有シートで送る。キャンセルされたら false */
-export async function shareFile(file: File): Promise<boolean> {
+/**
+ * 共有シートで送る。title や text を付けると、LINE などでファイルでなく文字だけが送られることがあるので付けない。
+ */
+export async function shareFiles(files: File[]): Promise<'shared' | 'canceled' | 'failed'> {
   try {
-    await navigator.share({ files: [file], title: file.name });
-    return true;
-  } catch {
-    return false;
+    await navigator.share({ files });
+    return 'shared';
+  } catch (e) {
+    return (e as Error).name === 'AbortError' ? 'canceled' : 'failed';
   }
 }
 
