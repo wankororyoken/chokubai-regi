@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { db, getMeta } from './db';
 import { RemotePanel, type Scope } from './RemotePanel';
 import { loadSettings } from './sync';
-import { buildReportFile, canShareType, downloadFile, shareFiles, tryPrint } from './printReport';
+import { buildReportFile, canShareType, downloadFile, isIOS, shareFiles, tryPrint } from './printReport';
 import { buildPdf, renderPages, type Report } from './reportPages';
 import { loadSales, type ListedSale } from './salesData';
 import type { Product, SaleItem, SummaryData } from './types';
@@ -278,11 +278,15 @@ export function SummaryScreen({ onBack }: Props) {
     setFileMsg('');
     const result = await shareFiles(files);
     if (result === 'shared') setPrintFailed(false);
-    if (result === 'failed') setFileMsg('共有できませんでした。「PDFを保存」で保存してから送ってください。');
+    if (result === 'failed') setFileMsg('共有できませんでした。PDFのボタンを試してください。');
   };
   const savePdf = () => {
     downloadFile(pdfFile());
-    setFileMsg('PDFを保存しました。ダウンロードしたファイルを開いて、印刷や送信をしてください。');
+    setFileMsg(
+      isIOS()
+        ? 'PDFを作りました。開いたPDFの共有ボタンから、送信・印刷・保存ができます。'
+        : 'PDFを保存しました。ダウンロードしたファイルを開いて、印刷や送信をしてください。',
+    );
   };
   const saveHtml = () => {
     const where = currentPlace === ALL ? '' : ` ${placeLabel}`;
@@ -410,22 +414,34 @@ export function SummaryScreen({ onBack }: Props) {
           <h2 className="dialog-title">この画面からは印刷できませんでした</h2>
           <p className="muted small">
             ホーム画面に追加したアプリや一部のスマホ・タブレットでは、印刷ボタンが使えないことがあります。
-            報告書をPDFや画像にして、LINEやメールで送るか、保存してから印刷してください。
+            {isIOS()
+              ? '画像かPDFにして送るか、PDFを開いて印刷してください。PDFは、開いた画面の共有ボタンからLINE・メール・印刷・ファイルへの保存ができます。'
+              : '画像やPDFで送るか、PDFを保存してから印刷してください。'}
           </p>
           <div className="print-fallback">
-            {canSharePdf && (
-              <button type="button" className="btn btn-go" onClick={() => share([pdfFile()])}>
-                📤 PDFで共有（LINE・メール・印刷など）
-              </button>
-            )}
             {canShareImage && (
-              <button type="button" className="btn btn-sub" onClick={() => share(imageFiles())}>
-                🖼 画像で共有（LINE・写真に保存など）
+              <button type="button" className="btn btn-go" onClick={() => share(imageFiles())}>
+                🖼 画像で共有（LINEなど）
               </button>
             )}
-            <button type="button" className={`btn ${canSharePdf ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
-              ⬇ PDFを保存
-            </button>
+            {/* iPhone・iPad では、PDF を直接共有するとメニューに LINE が出ない（実機で確認）。
+                保存しようとすると PDF が開き、そこの共有メニューには LINE もメールも印刷も出るので、ボタンはそちらの1つだけにする */}
+            {isIOS() ? (
+              <button type="button" className={`btn ${canShareImage ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
+                📄 PDFを開く（共有・印刷・保存）
+              </button>
+            ) : (
+              <>
+                {canSharePdf && (
+                  <button type="button" className={`btn ${canShareImage ? 'btn-sub' : 'btn-go'}`} onClick={() => share([pdfFile()])}>
+                    📤 PDFで共有
+                  </button>
+                )}
+                <button type="button" className={`btn ${canShareImage || canSharePdf ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
+                  ⬇ PDFを端末に保存
+                </button>
+              </>
+            )}
             <button type="button" className="btn btn-sub" onClick={saveHtml}>
               ⬇ HTMLファイルを保存
             </button>

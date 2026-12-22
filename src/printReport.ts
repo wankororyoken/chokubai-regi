@@ -90,6 +90,11 @@ body { padding: 12px; }
   return new File([html], fileName, { type: 'text/html' });
 }
 
+/** iPhone・iPad か（iPad の Safari は Mac と名乗るので、タッチ操作の有無で見分ける） */
+export function isIOS(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 /** その種類のファイルを共有できる端末か（中身は判定に関係しないので空のファイルで調べる） */
 export function canShareType(name: string, type: string): boolean {
   return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File(['x'], name, { type })] });
