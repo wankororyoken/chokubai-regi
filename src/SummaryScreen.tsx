@@ -410,20 +410,21 @@ export function SummaryScreen({ onBack }: Props) {
           <h2 className="dialog-title">この画面からは印刷できませんでした</h2>
           <p className="muted small">
             ホーム画面に追加したアプリや一部のスマホ・タブレットでは、印刷ボタンが使えないことがあります。
-            報告書をPDFや画像にして、LINEやメールで送るか、保存してから印刷してください。
+            LINEで送るときは「画像で共有」、メールや印刷には「PDFで共有」を使ってください。
           </p>
           <div className="print-fallback">
-            {canSharePdf && (
-              <button type="button" className="btn btn-go" onClick={() => share([pdfFile()])}>
-                📤 PDFで共有（LINE・メール・印刷など）
-              </button>
-            )}
+            {/* 実機の iPhone で、画像は LINE に送れたが PDF は送れなかったので、LINE には画像を案内する */}
             {canShareImage && (
-              <button type="button" className="btn btn-sub" onClick={() => share(imageFiles())}>
-                🖼 画像で共有（LINE・写真に保存など）
+              <button type="button" className="btn btn-go" onClick={() => share(imageFiles())}>
+                🖼 画像で共有（LINEはこちら）
               </button>
             )}
-            <button type="button" className={`btn ${canSharePdf ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
+            {canSharePdf && (
+              <button type="button" className={`btn ${canShareImage ? 'btn-sub' : 'btn-go'}`} onClick={() => share([pdfFile()])}>
+                📤 PDFで共有（メール・印刷など）
+              </button>
+            )}
+            <button type="button" className={`btn ${canShareImage || canSharePdf ? 'btn-sub' : 'btn-go'}`} onClick={savePdf}>
               ⬇ PDFを保存
             </button>
             <button type="button" className="btn btn-sub" onClick={saveHtml}>
