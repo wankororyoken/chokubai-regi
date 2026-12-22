@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getMeta } from './db';
+import { db, getMeta } from './db';
 import { RemotePanel, type Scope } from './RemotePanel';
 import { loadSettings } from './sync';
 import { buildReportFile, canShareFile, downloadFile, shareFile, tryPrint } from './printReport';
 import { loadSales, type ListedSale } from './salesData';
-import type { SummaryData } from './types';
+import type { Product, SaleItem, SummaryData } from './types';
 import { dayKey, formatDateTime, formatTime, yen } from './util';
 
 type Props = { onBack: () => void };
@@ -25,12 +25,29 @@ function range(mode: Mode, base: Date) {
   return { start, end };
 }
 
-/** 取引の一覧から集計する（取消した取引は除く） */
-function summarize(all: ListedSale[]): SummaryData {
+/** 商品マスタから消えていて、カテゴリが分からない商品をまとめる行 */
+const UNKNOWN_CATEGORY = '不明（削除した商品）';
+
+/**
+ * 明細のカテゴリを調べる関数を作る。売上にはカテゴリを記録していないので、今の商品マスタの区分を使う。
+ * IDで見つからないとき（商品を登録し直した場合など）は品名で探す。金額入力の「その他」は商品IDがない。
+ */
+function categoryFinder(products: Product[]) {
+  const byId = new Map(products.map((p) => [p.id, p.category]));
+  const byName = new Map(products.map((p) => [p.name, p.category]));
+  return (i: SaleItem) => (i.productId ? byId.get(i.productId) ?? byName.get(i.name) ?? UNKNOWN_CATEGORY : 'その他');
+}
+
+/** 取引の一覧から集計する（取消した取引は除く）。products は表示順に並んだ商品マスタ */
+function summarize(all: ListedSale[], products: Product[]): SummaryData {
   const sales = all.filter((s) => !s.voided);
   const map = new Map<string, SummaryData['items'][number]>();
   const devices = new Map<string, { device: string; count: number; total: number }>();
   const locations = new Map<string, { location: string; count: number; total: number }>();
+  const categoryOf = categoryFinder(products);
+  // レジのタブと同じ並び（商品マスタの表示順）にして、マスタにないカテゴリは後ろに付ける
+  const categories = new Map<string, SummaryData['categories'][number]>();
+  for (const { category } of products) categories.set(category, { category, qty: 0, amount: 0, cashAmount: 0, paypayAmount: 0 });
   let cash = 0;
   let paypay = 0;
   for (const s of sales) {
@@ -56,6 +73,13 @@ function summarize(all: ListedSale[]): SummaryData {
         row.paypayQty += i.qty;
       }
       map.set(i.name, row);
+      const category = categoryOf(i);
+      const c = categories.get(category) ?? { category, qty: 0, amount: 0, cashAmount: 0, paypayAmount: 0 };
+      c.qty += i.qty;
+      c.amount += i.subtotal;
+      if (s.method === 'cash') c.cashAmount += i.subtotal;
+      else c.paypayAmount += i.subtotal;
+      categories.set(category, c);
     }
   }
   const paypaySales = sales
@@ -74,6 +98,7 @@ function summarize(all: ListedSale[]): SummaryData {
     paypay,
     paypayCount: paypaySales.length,
     items: [...map.values()].sort((a, b) => b.amount - a.amount),
+    categories: [...categories.values()].filter((c) => c.qty > 0),
     paypaySales,
     devices: [...devices.values()].sort((a, b) => b.total - a.total),
     locations: [...locations.values()].sort((a, b) => b.total - a.total),
@@ -85,6 +110,7 @@ export function SummaryScreen({ onBack }: Props) {
   const [mode, setMode] = useState<Mode>('day');
   const [base, setBase] = useState(() => new Date());
   const [sales, setSales] = useState<ListedSale[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [place, setPlace] = useState<string>(ALL);
 
   const { start, end } = range(mode, base);
@@ -93,6 +119,7 @@ export function SummaryScreen({ onBack }: Props) {
   const [deviceName, setDeviceName] = useState('');
   const [pulledAt, setPulledAt] = useState<string | null>(null);
   const load = async () => {
+    setProducts(await db.products.orderBy('order').toArray());
     setSales(await loadSales(start, end, scope === 'all'));
     setPulledAt(await getMeta<string | null>('remotePulledAt', null));
   };
@@ -108,8 +135,8 @@ export function SummaryScreen({ onBack }: Props) {
   const places = useMemo(() => [...new Set(sales.filter((s) => !s.voided).map((s) => s.location || ''))], [sales]);
   const currentPlace = place === ALL || places.includes(place) ? place : ALL;
   const data = useMemo(
-    () => summarize(currentPlace === ALL ? sales : sales.filter((s) => (s.location || '') === currentPlace)),
-    [sales, currentPlace],
+    () => summarize(currentPlace === ALL ? sales : sales.filter((s) => (s.location || '') === currentPlace), products),
+    [sales, products, currentPlace],
   );
 
   const now = new Date();
@@ -333,6 +360,34 @@ function SummaryView({
           <strong>{yen(data.paypay)}</strong>
         </div>
       </div>
+
+      {data.categories.length > 0 && (
+        <>
+          <h2 className="section-title">カテゴリごとの売上</h2>
+          <table className="sum-table">
+            <thead>
+              <tr>
+                <th>カテゴリ</th>
+                <th className="num">個数</th>
+                <th className="num">金額</th>
+                <th className="num col-split">うち現金</th>
+                <th className="num col-split">うちPayPay</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.categories.map((c) => (
+                <tr key={c.category}>
+                  <td className="strong">{c.category}</td>
+                  <td className="num">{c.qty}個</td>
+                  <td className="num strong">{yen(c.amount)}</td>
+                  <td className="num col-split">{yen(c.cashAmount)}</td>
+                  <td className="num col-split">{yen(c.paypayAmount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
 
       {showLocations && data.locations && data.locations.length > 0 && (
         <>
