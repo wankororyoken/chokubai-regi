@@ -66,6 +66,8 @@ export type SummaryData = {
   paypay: number;
   paypayCount: number;
   items: { name: string; qty: number; amount: number; cashAmount: number; paypayAmount: number; paypayQty: number }[];
+  /** カテゴリ（商品マスタの区分）ごとの個数と金額 */
+  categories: { category: string; qty: number; amount: number; cashAmount: number; paypayAmount: number }[];
   paypaySales: { id: string; createdAt: string; total: number; items: string; device?: string; location?: string }[];
   /** 全端末の集計のときだけ：端末ごとの件数と合計 */
   devices?: { device: string; count: number; total: number }[];
